@@ -272,7 +272,7 @@ const trec=(d,id)=>get(`ta:${d}:${id}`)||{gk:{},fam:{}};
 const famAnswered=id=>{const s=new Set();keys('ta:').filter(k=>k.endsWith(':'+id)).forEach(k=>Object.keys(get(k).fam||{}).forEach(q=>s.add(q)));return s};
 const famPool=id=>{const done=famAnswered(id);return keys('tq:').map(get).filter(q=>q.by!==id&&!done.has(q.id)).sort((a,b)=>a.at-b.at)};
 const famLeftToday=id=>Math.min(famPool(id).length,10-Object.keys(trec(today(),id).fam).length);
-let tMode='gk',tReveal=null,tStart=0,tTimer=null;
+let tGo={gk:false,fam:false},tMode='gk',tReveal=null,tStart=0,tTimer=null;
 
 /* ---------- kingdom ---------- */
 const edge=(t,r,d)=>t[(d-r+8)%4];
@@ -438,15 +438,17 @@ if(qi>=0){const raw=GK[+list[qi]];q={id:list[qi],text:raw[0],opts:shuffle(raw.sl
 else{set_=tr.fam;const pool=famPool(ME);let cur=tReveal&&tReveal.mode==='fam'?get('tq:'+tReveal.id):(famLeftToday(ME)>0?pool[0]:null);
 if(cur){q={id:cur.id,text:cur.text,opts:shuffle(cur.opts,d+cur.id),ans:cur.opts[cur.ans]};tag='Written by '+(P(cur.by)?.name||'someone')}}
 const done=Object.keys(set_);const prog=`<div class="prog">${Array.from({length:10},(_,i)=>{const k=done[i];return`<i class="${k?(set_[k].ok?'g':'r'):(i===done.length&&q?'c':'')}"></i>`}).join('')}</div>`;
-const head=`<div class="top"><div><h1>Trivia</h1><div class="sub">${q?`Question ${Math.min(done.length+(tReveal?0:1),10)} of 10 today`:'Today\'s round'}</div></div><button class="ib sp" data-act="help" aria-label="How to play">${ic('trivia',22)}</button>${q&&!tReveal?`<div id="tsec" style="width:52px;height:52px;border-radius:50%;border:4px solid var(--gold);display:flex;align-items:center;justify-content:center;font-weight:700">${TQ}</div>`:''}</div>`;
+const head=`<div class="top"><div><h1>Trivia</h1><div class="sub">${q?`Question ${Math.min(done.length+(tReveal?0:1),10)} of 10 today`:'Today\'s round'}</div></div><button class="ib sp" data-act="help" aria-label="How to play">${ic('trivia',22)}</button>${q&&!tReveal&&tGo[tMode]?`<div id="tsec" style="width:52px;height:52px;border-radius:50%;border:4px solid var(--gold);display:flex;align-items:center;justify-content:center;font-weight:700">${TQ}</div>`:''}</div>`;
 if(!q){const pts=Object.values(set_).reduce((s,x)=>s+(x.pts||0),0);
 const body=tMode==='gk'?`<div class="card empty"><div style="font-size:20px;font-weight:700;color:var(--ink)">Round done! +${fmt(pts)}</div>New general knowledge questions tomorrow.</div>`:
 `<div class="card empty"><div style="font-size:18px;font-weight:700;color:var(--ink)">${Object.keys(tr.fam).length?`Family round: +${fmt(pts)}`:'No new family questions'}</div>${famPool(ME).length?'You hit today\'s 10. More tomorrow.':'Write one for the others, or wait for someone to add some.'}</div>`;
 return head+seg+prog+body+`<button class="btn gh" data-act="writeq">${ic('plus',20)} Write a family question</button>`+mineList()+foot}
 const rv=tReveal;
+if(!rv&&!tGo[tMode]){const n=done.length,fam=tMode==='fam',left=fam?famLeftToday(ME):10-n;
+return head+seg+prog+`<div class="qcard" style="align-items:center;text-align:center;gap:12px;padding:26px 18px"><span style="color:var(--gold)">${ic(fam?'chat':'trivia',40)}</span><h2>${fam?'Family round':'General Knowledge'}</h2><div class="sub" style="font-size:15px">${left} question${left===1?'':'s'} ${n?'left':'ready'} · 20 seconds each<br>Faster right answers score more</div><button class="btn" style="width:100%;margin-top:4px" data-act="tgo">${n?`Resume · question ${n+1}`:'Start round'}</button></div>`+(fam?`<button class="btn gh" data-act="writeq">${ic('plus',20)} Write a family question</button>`:'')+foot}
 return head+seg+prog+(rv?'':`<div class="tbar"><i id="tbar"></i></div>`)+`<div class="qcard"><span class="tag" style="${tMode==='gk'?'background:#5BC0EB':''}">${esc(tag)}</span><h2>${esc(q.text)}</h2></div>
 <div style="display:flex;flex-direction:column;gap:10px">${q.opts.map((o,i)=>{let c='';if(rv){if(o===q.ans)c=' ok';else if(rv.c===o)c=' no'}return`<button class="ans${c}" data-act="tans" data-i="${i}" ${rv?'disabled':''}>${'ABCD'[i]} · ${esc(o)}</button>`}).join('')}</div>
-${rv?`<div class="card row"><b style="color:${rv.ok?'var(--green)':'var(--red)'}">${rv.ok?`Correct! +${rv.pts}`:rv.c==null?'Time\'s up!':'Not quite'}</b><button class="btn sp" data-act="tnext">Next</button></div>`:''}${foot}`}
+${rv?`<div class="card row"><b style="color:${rv.ok?'var(--green)':'var(--red)'}">${rv.ok?`Correct! +${rv.pts}`:rv.c==null?'Time\'s up!':'Not quite'}</b><button class="btn sp" data-act="tqnext">Next</button></div>`:''}${foot}`}
 function mineList(){const mine=keys('tq:').map(get).filter(q=>q.by===ME);if(!mine.length)return'';
 return`<div class="card"><div class="lbl">Your questions (${mine.length})</div>${mine.slice(-5).reverse().map(q=>{const n=players().filter(p=>p.id!==ME&&famAnswered(p.id).has(q.id)).length;return`<div style="padding:6px 0;font-size:14px;border-top:1px solid var(--line);margin-top:6px">${esc(q.text)}<div class="sub" style="font-size:12px">Answered by ${n} of ${players().length-1}</div></div>`}).join('')}</div>`}
 function tStartTimer(){clearInterval(tTimer);if(tab!=='trivia'||tReveal||!$('tbar'))return;tStart=Date.now();
@@ -625,9 +627,10 @@ else if(a==='tslot'){tut.cur=+el.dataset.i;tutSheet()}
 else if(a==='tlet'){const k=el.dataset.k;if(k==='del'){if(tut.slots[tut.cur])tut.slots[tut.cur]='';else if(tut.cur>0){tut.cur--;tut.slots[tut.cur]=''}}else{tut.slots[tut.cur]=k;let n=-1;for(let s=1;s<=5;s++){const j=(tut.cur+s)%5;if(!tut.slots[j]){n=j;break}}tut.cur=n>=0?n:Math.min(4,tut.cur+1)}tutSheet()}
 else if(a==='tta'){if(tut.ta==null){tut.ta=+el.dataset.i;tutSheet()}}
 else if(a==='tkr'){tut.kr=(tut.kr+1)%4;tutSheet()}
-else if(a==='tmode'){tMode=el.dataset.m;tReveal=null;render()}
+else if(a==='tmode'){tMode=el.dataset.m;tReveal=null;tGo={gk:false,fam:false};render()}
+else if(a==='tgo'){tGo[tMode]=true;render()}
 else if(a==='tans')tAnswer(+el.dataset.i);
-else if(a==='tnext'){tReveal=null;render()}
+else if(a==='tqnext'){tReveal=null;render()}
 else if(a==='knew')newGame();
 
 else if(a==='kcell'){const x=+el.dataset.x,y=+el.dataset.y;if(kSel&&kSel[0]===x&&kSel[1]===y){const g=get('k:game');if(canPlace(g.board,x,y,g.bag[0],kRot))return kPlace()}kSel=[x,y];const g=get('k:game');if(!canPlace(g.board,x,y,g.bag[0],kRot)){for(let r=0;r<4;r++)if(canPlace(g.board,x,y,g.bag[0],r)){kRot=r;break}}render()}
@@ -637,8 +640,8 @@ document.addEventListener('submit',e=>{if(e.target.id==='cform'){e.preventDefaul
 document.addEventListener('focusout',()=>{if(pendingRender)setTimeout(()=>{const ae=document.activeElement;if(pendingRender&&!(ae&&/INPUT|TEXTAREA/.test(ae.tagName)))softRender()},100)});
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet'){if(tut)tutClose();else closeSheet()}});
 document.addEventListener('keydown',e=>{if(tab!=='word'||$('sheet').classList.contains('on')||!me())return;if(e.key==='ArrowLeft')wKey('left');else if(e.key==='ArrowRight')wKey('right');else if(e.key==='Enter')wKey('enter');else if(e.key==='Backspace')wKey('del');else if(/^[a-zA-Z]$/.test(e.key))wKey(e.key.toLowerCase())});
-window.addEventListener('hashchange',()=>{tReveal=null;window.scrollTo(0,0);render();pull()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){pull();flush();softRender()}});
+window.addEventListener('hashchange',()=>{tReveal=null;tGo={gk:false,fam:false};window.scrollTo(0,0);render();pull()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){tGo={gk:false,fam:false};clearInterval(tTimer)}if(!document.hidden){pull();flush();softRender()}});
 render();if(API&&CODE){pull(!SYNCED);flush()}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
