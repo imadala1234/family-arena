@@ -164,6 +164,13 @@ button.cell{background:#24284A;box-shadow:inset 0 0 0 1px rgba(232,181,58,.35)}
 .chk{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);min-height:44px}
 .chk input{width:22px;height:22px;accent-color:var(--gold)}
 .tfoot{display:flex;gap:8px;align-items:center}
+/* dots and boxes */
+.dboard{background:#F4F1EA;border-radius:16px;padding:6px;touch-action:manipulation}
+.dboard svg{display:block;width:100%;height:auto}
+.size{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.size button{min-height:64px;border-radius:14px;border:2px solid var(--key);background:var(--card2);font-weight:700;font-size:17px}
+.size button.on{border-color:var(--gold);background:#2B2C4A}
+.size small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
 /* home */
 .champ{border:2px solid var(--gold)}
 .rk{display:flex;align-items:center;gap:10px;padding:5px 0}
@@ -171,7 +178,7 @@ button.cell{background:#24284A;box-shadow:inset 0 0 0 1px rgba(232,181,58,.35)}
 .rk .br{font-size:11px;color:var(--dim)}
 .wait{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:12px 14px;text-decoration:none;color:var(--ink)}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
-.lead{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lead{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .lead div{background:var(--card);border-radius:14px;padding:10px 6px;text-align:center}
 .hero{display:flex;flex-direction:column;gap:18px;padding-top:30px}
 .logo{font-family:'Space Grotesk',sans-serif;font-size:44px;font-weight:700;line-height:1}
@@ -246,7 +253,8 @@ crown:'<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
 rot:'<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
 plus:'<path d="M12 5v14M5 12h14"/>',
 chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
-send:'<path d="M4 12l16-8-6 16-2.5-6.5z"/>'};
+send:'<path d="M4 12l16-8-6 16-2.5-6.5z"/>',
+dots:'<path d="M5 5h14M19 5v14"/><circle cx="5" cy="5" r="1.8" fill="currentColor"/><circle cx="19" cy="5" r="1.8" fill="currentColor"/><circle cx="5" cy="19" r="1.8" fill="currentColor"/><circle cx="19" cy="19" r="1.8" fill="currentColor"/>'};
 const ic=(n,s=24)=>`<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
 
 /* ---------- word duel ---------- */
@@ -295,11 +303,56 @@ if(!g.bag.length){g.over=true;const w=Object.entries(g.scores).sort((a,b)=>b[1]-
 if(Object.keys(bonus).length)postEvent('sealed a fortress in Tile Kingdom','kingdom');
 set('k:game',g,true);kSel=null;kRot=0;toast(`+${pts} points`);render()}
 
+/* ---------- dots and boxes ---------- */
+const DPTS=30;let dSel=null,dSize=6;
+const dFull=(L,br,bc)=>L['h:'+br+','+bc]&&L['h:'+(br+1)+','+bc]&&L['v:'+br+','+bc]&&L['v:'+br+','+(bc+1)];
+function newDots(){const ps=players();if(ps.length<2){toast('Add at least 2 players first');return}
+const old=get('d:game');if(old)set('d:old:'+old.id,old);
+const id=uid(),order=shuffle(ps.map(p=>p.id),'dord'+id),sc={};order.forEach(i=>sc[i]=0);
+set('d:game',{id,n:dSize,order,turn:0,lines:{},boxes:{},scores:sc,ptsLog:[],log:['New game started'],over:false,moves:0},true);
+postEvent(`started a new ${dSize}×${dSize} Dots & Boxes game`,'dots');dSel=null;render()}
+function dDraw(key){const g=get('d:game');if(!g||g.over||g.order[g.turn]!==ME||g.lines[key])return;
+g.lines[key]=ME;g.moves++;const[ty,rc]=key.split(':');const[r0,c0]=rc.split(',').map(Number);const m=g.n-1;
+const cand=ty==='h'?[[r0-1,c0],[r0,c0]]:[[r0,c0-1],[r0,c0]];let got=0;
+for(const[br,bc]of cand){if(br<0||bc<0||br>=m||bc>=m||g.boxes[br+','+bc])continue;if(dFull(g.lines,br,bc)){g.boxes[br+','+bc]=ME;got++}}
+const nm=P(ME).name;
+if(got){g.scores[ME]=(g.scores[ME]||0)+got;g.ptsLog.push({p:ME,pts:got*DPTS,d:today()});g.log.unshift(`${nm} closed ${got>1?got+' boxes':'a box'} and goes again`)}
+else{g.turn=(g.turn+1)%g.order.length;g.log.unshift(`${nm} drew a line`)}
+g.log=g.log.slice(0,6);
+if(Object.keys(g.boxes).length>=m*m){g.over=true;const best=Math.max(...Object.values(g.scores));const win=g.order.filter(i=>g.scores[i]===best);
+g.log.unshift(win.length>1?`Game over: a tie between ${win.map(i=>P(i)?.name).join(' and ')}!`:`Game over: ${P(win[0])?.name} wins with ${best} boxes!`);
+win.forEach(w=>postEvent(win.length>1?`tied Dots & Boxes with ${best} boxes`:`won Dots & Boxes with ${best} boxes!`,'crown',w))}
+set('d:game',g,true);dSel=null;if(got)toast(`+${got*DPTS} points. Go again!`);render()}
+function dotsSVG(g,sel,act,mine){const n=g.n,S=60,pd=22,W=(n-1)*S+2*pd;let s=`<svg viewBox="0 0 ${W} ${W}" role="img" aria-label="Dots and boxes board">`;
+for(const k in g.boxes){const[br,bc]=k.split(',').map(Number),p=P(g.boxes[k])||{color:'#888',avatar:''};s+=`<rect x="${pd+bc*S+4}" y="${pd+br*S+4}" width="${S-8}" height="${S-8}" rx="6" fill="${p.color}" fill-opacity=".38"/><text x="${pd+bc*S+S/2}" y="${pd+br*S+S/2+9}" font-size="26" text-anchor="middle">${p.avatar}</text>`}
+const seg=(ty,r0,c0)=>ty==='h'?[pd+c0*S,pd+r0*S,pd+(c0+1)*S,pd+r0*S]:[pd+c0*S,pd+r0*S,pd+c0*S,pd+(r0+1)*S];
+const all=[];for(let r0=0;r0<n;r0++)for(let c0=0;c0<n-1;c0++)all.push(['h',r0,c0]);for(let r0=0;r0<n-1;r0++)for(let c0=0;c0<n;c0++)all.push(['v',r0,c0]);
+for(const[ty,r0,c0]of all){const k=`${ty}:${r0},${c0}`,[x1,y1,x2,y2]=seg(ty,r0,c0),o=g.lines[k];
+if(o)s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${P(o)?.color||'#888'}" stroke-width="7" stroke-linecap="round"/>`;
+else if(sel===k)s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${mine}" stroke-width="7" stroke-linecap="round" stroke-dasharray="10 7"/>`;
+else s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#D9D5CC" stroke-width="2" stroke-dasharray="3 6"/>`;
+if(!o&&act){const hx=ty==='h'?x1+6:x1-17,hy=ty==='h'?y1-17:y1+6,hw=ty==='h'?S-12:34,hh=ty==='h'?34:S-12;s+=`<rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="transparent" data-act="${act}" data-l="${k}" style="cursor:pointer"/>`}}
+for(let r0=0;r0<n;r0++)for(let c0=0;c0<n;c0++)s+=`<circle cx="${pd+c0*S}" cy="${pd+r0*S}" r="5.5" fill="#12142B" pointer-events="none"/>`;
+return s+'</svg>'}
+const bSeg=w=>`<div class="seg" role="tablist"><a role="tab" href="#kingdom" class="${w==='kingdom'?'on':''}" style="display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:11px;text-decoration:none;font-weight:${w==='kingdom'?700:600};font-size:14px;color:${w==='kingdom'?'var(--ink)':'var(--mute)'};background:${w==='kingdom'?'var(--key)':'transparent'}">Tile Kingdom${kMine()?' · !':''}</a><a role="tab" href="#dots" style="display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:11px;text-decoration:none;font-weight:${w==='dots'?700:600};font-size:14px;color:${w==='dots'?'var(--ink)':'var(--mute)'};background:${w==='dots'?'var(--key)':'transparent'}">Dots &amp; Boxes${dMine()?' · !':''}</a></div>`;
+const kMine=()=>{const g=get('k:game');return g&&!g.over&&g.order[g.turn]===ME};
+const dMine=()=>{const g=get('d:game');return g&&!g.over&&g.order[g.turn]===ME};
+function vDots(){const g=get('d:game');
+const head=`<div class="top"><div><h1>Dots &amp; Boxes</h1><div class="sub">${g?`${g.n}×${g.n} dots · ${g.over?'Finished':`Line ${g.moves+1} of ${2*g.n*(g.n-1)}`}`:'Join the dots, close the boxes'}</div></div><button class="ib" data-act="help" aria-label="How to play">${ic('trivia',22)}</button></div>`+bSeg('dots');
+const sizePick=`<div class="size">${[[6,'25 boxes · quick'],[8,'49 boxes · longer']].map(([n,s])=>`<button class="${dSize===n?'on':''}" data-act="dsize" data-n="${n}" aria-pressed="${dSize===n}">${n} × ${n}<small>${s}</small></button>`).join('')}</div>`;
+if(!g)return head+`<div class="card" style="display:flex;flex-direction:column;gap:12px"><b>Start a game</b><div class="sub" style="font-size:14px">Take turns drawing one line between two dots next to each other. Close a box and it's yours, plus you draw again. Most boxes wins.</div>${sizePick}<button class="btn" data-act="dnew">Start game</button></div>`;
+const myTurn=!g.over&&g.order[g.turn]===ME,who=P(g.order[g.turn]),mc=(me()||{}).color||'#E8B53A';
+const chips=`<div class="chips">${g.order.map((id,i)=>{const p=P(id);return p?`<div class="chip${!g.over&&i===g.turn?' on':''}"><span class="av s" style="--c:${p.color};margin:0 auto 2px">${p.avatar}</span>${esc(p.name)}<b>${g.scores[id]||0} ${(g.scores[id]||0)===1?'box':'boxes'}</b></div>`:''}).join('')}</div>`;
+const ban=g.over?`<div class="banner">${esc(g.log[0])}</div>`:myTurn?`<div class="banner">Your turn! ${g.log[0]&&g.log[0].includes('goes again')&&g.log[0].startsWith(P(ME).name)?'You closed a box, go again.':'Tap a gap between two dots.'}</div>`:`<div class="banner gh">Waiting for ${esc(who?.name)} to draw${g.order.includes(ME)?'':'. You join the next game'}</div>`;
+const act=myTurn?`<div class="card row"><div style="flex:1;font-size:14px;font-weight:600">${dSel?'Tap the line again or press Draw':'Pick a line on the board'}</div><button class="btn" style="min-height:48px" data-act="ddraw" ${dSel?'':'disabled'}>Draw</button></div>`:g.over?`<div class="card" style="display:flex;flex-direction:column;gap:10px"><b>Play again</b>${sizePick}<button class="btn" data-act="dnew">New game</button></div>`:`<div class="card sub" style="font-size:13px">${g.log.slice(0,3).map(esc).join('<br>')}</div>`;
+return head+chips+ban+`<div class="dboard">${dotsSVG(g,dSel,myTurn?'dline':null,mc)}</div>`+act}
+
 /* ---------- points ---------- */
-function weekPts(off=0){const dates=weekDates(off),ps=players(),t={};ps.forEach(p=>t[p.id]={word:0,trivia:0,kingdom:0,total:0});
+function weekPts(off=0){const dates=weekDates(off),ps=players(),t={};ps.forEach(p=>t[p.id]={word:0,trivia:0,kingdom:0,dots:0,total:0});
 for(const d of dates)for(const p of ps){t[p.id].word+=wordPts(get(`w:${d}:${p.id}`));const a=get(`ta:${d}:${p.id}`);if(a)for(const s of['gk','fam'])for(const k in a[s]||{})t[p.id].trivia+=a[s][k].pts||0}
+for(const k of keys('d:')){const g=get(k);(g.ptsLog||[]).forEach(e=>{if(dates.includes(e.d)&&t[e.p])t[e.p].dots+=e.pts})}
 for(const k of keys('k:')){const g=get(k);(g.ptsLog||[]).forEach(e=>{if(dates.includes(e.d)&&t[e.p])t[e.p].kingdom+=e.pts})}
-for(const id in t)t[id].total=t[id].word+t[id].trivia+t[id].kingdom;return t}
+for(const id in t)t[id].total=t[id].word+t[id].trivia+t[id].kingdom+t[id].dots;return t}
 const leader=(t,g)=>{let b=null;for(const id in t)if(t[id][g]>0&&(!b||t[id][g]>t[b][g]))b=id;return b};
 
 /* ---------- chat ---------- */
@@ -315,11 +368,11 @@ function champCheck(){if(!SYNCED)return;const wk=weekDates(-1)[0],k='c:champ-'+w
 function badges(){const r=wrec(today(),ME),tr=trec(today(),ME),g=get('k:game');
 const w=r.done?0:1,tv=(10-Object.keys(tr.gk).length)+Math.max(0,famLeftToday(ME)),k=g&&!g.over&&g.order[g.turn]===ME;
 try{navigator.setAppBadge&&navigator.setAppBadge(w+(tv?1:0)+(k?1:0)+(tab==='chat'?0:Math.min(unread(),1))).catch(()=>{})}catch(e){}
-const u=tab==='chat'?0:unread();return{word:w?'1':'',trivia:tv?String(tv):'',kingdom:k?'!':'',chat:u?String(Math.min(u,99)):''}}
+const u=tab==='chat'?0:unread();return{word:w?'1':'',trivia:tv?String(tv):'',kingdom:(k||dMine())?'!':'',chat:u?String(Math.min(u,99)):''}}
 
 /* ---------- views ---------- */
-let tab='home';
-function nav(){const b=badges();$('navin').innerHTML=[['home','Home'],['word','Word Duel'],['trivia','Trivia'],['kingdom','Kingdom'],['chat','Chat']].map(([k,l])=>`<a href="#${k}" class="${tab===k?'on':''}" ${tab===k?'aria-current="page"':''}>${ic(k)}${l}${b[k]?`<span class="bdg">${b[k]}</span>`:''}</a>`).join('')}
+let tab='home',lastBoard=null;try{lastBoard=localStorage.getItem('fa.board')}catch(e){}
+function nav(){const b=badges();$('navin').innerHTML=[['home','Home'],['word','Word Duel'],['trivia','Trivia'],['kingdom','Boards'],['chat','Chat']].map(([k,l])=>{const on=tab===k||(k==='kingdom'&&tab==='dots');const href=k==='kingdom'?(tab==='dots'||tab==='kingdom'?tab:(lastBoard||'kingdom')):k;return`<a href="#${href}" class="${on?'on':''}" ${on?'aria-current="page"':''}>${ic(k==='kingdom'?'dots':k)}${l}${b[k]?`<span class="bdg">${b[k]}</span>`:''}</a>`}).join('')}
 
 function vJoin(){$('nav').style.display='none';
 return`<div class="hero"><div class="logo">Family<br><span>Arena</span></div>
@@ -340,6 +393,7 @@ const r=wrec(today(),ME),tr=trec(today(),ME),g=get('k:game'),gkDone=Object.keys(
 const kTurn=g&&!g.over&&g.order[g.turn]===ME,kWho=g&&!g.over?P(g.order[g.turn]):null;
 const wk1=Math.ceil((dayNum(today())+4)/7);
 const waits=[
+(()=>{const dg=get('d:game'),dt=dg&&!dg.over&&dg.order[dg.turn]===ME;return['dots','Dots & Boxes',!dg?'No game yet · start one':dg.over?'Game over · start a new one':dt?'Your turn!':dg.order.includes(ME)?`Waiting for ${esc(P(dg.order[dg.turn])?.name)}`:'You join the next game',dt||!dg||dg.over]})(),
 ['kingdom','Tile Kingdom',!g?'No game yet · start one':g.over?'Game over · start a new one':kTurn?'Your turn!':g.order.includes(ME)?`Waiting for ${esc(kWho?.name)}`:'You join the next game',kTurn||!g||g.over],
 ['word','Word Duel',r.done?(r.won?`Solved in ${r.g.length} · +${wordPts(r)}`:'Missed today · back tomorrow'):r.g.length?`Guess ${r.g.length+1} of 6`:'Not played today',!r.done],
 ['trivia','Trivia',`General ${gkDone}/10 · Family ${fl>0?fl+' waiting':'all caught up'}`,gkDone<10||fl>0]];
@@ -347,11 +401,11 @@ return`<div class="top"><div><div class="sub">Hi ${esc(m.name)} · Week ${wk1}</
 
 ${champ&&lw[champ].total?`<div class="card row" style="padding:10px 14px"><span style="color:var(--gold)">${ic('crown',20)}</span><span style="font-size:14px">Reigning champion: <b>${esc(P(champ)?.name)}</b> (${fmt(lw[champ].total)})</span></div>`:''}
 <div class="card champ"><div class="row" style="margin-bottom:4px"><span style="color:var(--gold)">${ic('crown',22)}</span><b>Champion of the week</b><span class="sp sub" style="font-size:12px">Crowned Sunday night</span></div>
-${rows.map((p,i)=>`<div class="rk"><span class="n${i===0&&wk[p.id].total?' one':''}">${i+1}</span>${avatar(p,1)}<div style="flex:1"><div style="font-size:15px;font-weight:600">${esc(p.name)}${p.id===ME?' (you)':''}</div><div class="br">Word ${fmt(wk[p.id].word)} · Trivia ${fmt(wk[p.id].trivia)} · Kingdom ${fmt(wk[p.id].kingdom)}</div></div><b>${fmt(wk[p.id].total)}</b></div>`).join('')}</div>
+${rows.map((p,i)=>`<div class="rk"><span class="n${i===0&&wk[p.id].total?' one':''}">${i+1}</span>${avatar(p,1)}<div style="flex:1"><div style="font-size:15px;font-weight:600">${esc(p.name)}${p.id===ME?' (you)':''}</div><div class="br">Word ${fmt(wk[p.id].word)} · Trivia ${fmt(wk[p.id].trivia)} · Kingdom ${fmt(wk[p.id].kingdom)} · Dots ${fmt(wk[p.id].dots)}</div></div><b>${fmt(wk[p.id].total)}</b></div>`).join('')}</div>
 <div class="lbl">Waiting for you</div>
 ${waits.map(([k,n,s,hot])=>`<a class="wait" href="#${k}"><span class="dot" style="background:${hot?'var(--red)':'var(--green)'}"></span><div style="flex:1"><div style="font-weight:700">${n}</div><div class="sub" style="font-size:12px">${s}</div></div><span class="pill${hot?'':' gh'}">${hot?'Play':'View'}</span></a>`).join('')}
 <div class="lbl">Game leaders this week</div>
-<div class="lead">${[['word','Word Duel'],['trivia','Trivia'],['kingdom','Kingdom']].map(([k,n])=>{const l=leader(wk,k);return`<div><div class="sub" style="font-size:11px">${n}</div><div style="font-weight:700;margin-top:2px">${l?esc(P(l).name):'—'}</div></div>`}).join('')}</div>
+<div class="lead">${[['word','Word Duel'],['trivia','Trivia'],['kingdom','Kingdom'],['dots','Dots']].map(([k,n])=>{const l=leader(wk,k);return`<div><div class="sub" style="font-size:11px">${n}</div><div style="font-weight:700;margin-top:2px">${l?esc(P(l).name):'—'}</div></div>`}).join('')}</div>
 <button class="btn gh" data-act="writeq">${ic('plus',20)} Write a family question</button>`}
 
 function vWord(){const d=today(),a=answerFor(d),r=wrec(d,ME),ks={};
@@ -404,7 +458,7 @@ tr[tMode][qid]={c,ok,pts};set(`ta:${d}:${ME}`,tr);if(tMode==='gk'&&Object.keys(t
 function tCurId(){const d=today(),tr=trec(d,ME);if(tMode==='gk'){const l=gkToday(d).map(String);const i=l.find(x=>!(x in tr.gk));return i??null}const p=famPool(ME);return famLeftToday(ME)>0&&p[0]?p[0].id:null}
 
 function vKingdom(){const g=get('k:game');
-const head=`<div class="top"><div><h1>Tile Kingdom</h1><div class="sub">${g?`Game ${keys('k:old:').length+1} · ${g.over?'Finished':`Tile ${g.n} of 40`}`:'Build the family kingdom, one tile at a time'}</div></div><button class="ib" data-act="help" aria-label="How to play">${ic('trivia',22)}</button></div>`;
+const head=`<div class="top"><div><h1>Tile Kingdom</h1><div class="sub">${g?`Game ${keys('k:old:').length+1} · ${g.over?'Finished':`Tile ${g.n} of 40`}`:'Build the family kingdom, one tile at a time'}</div></div><button class="ib" data-act="help" aria-label="How to play">${ic('trivia',22)}</button></div>`+bSeg('kingdom');
 if(!g)return head+`<div class="card" style="display:flex;flex-direction:column;gap:10px">${rulesHTML()}<button class="btn" data-act="knew">Start a game</button></div>`;
 const myTurn=!g.over&&g.order[g.turn]===ME,t=g.bag[0];
 if(myTurn&&t&&!anyPlace(g.board,t)){g.bag.shift();g.log.unshift('No spot fitted that tile, so it was swapped');if(!g.bag.length)g.over=true;set('k:game',g,true);toast('No spot fitted. New tile drawn');return vKingdom()}
@@ -492,6 +546,10 @@ trivia:[{h:'Two rounds every day',p:'General Knowledge: 10 new questions a day, 
 {h:'Write family questions',p:'Tap "Write a family question", add 4 answers and tick the right one. Everyone except you gets it in their Family round. Keep it kind and funny!',x:()=>`<div class="qcard" style="width:100%"><span class="tag">Written by you</span><h2 style="font-size:18px">Who sings loudest in the shower?</h2></div>`}],
 chat:[{h:'Family chat',p:'Only your family can see these messages. Game moments are posted here automatically, like when someone solves Word Duel, finishes Trivia or wins Kingdom.',x:()=>`<div class="cev" style="width:100%"><div class="evb"><span style="color:var(--gold);display:flex">${ic('word',18)}</span><span><b>Mum</b> solved Word Duel in 3 (+400)</span></div></div>`},
 {h:'React and nudge',p:'Tap any message to react to it. The quick buttons above the message box, like "Your turn!", send with one tap. Try reacting:',x:()=>`<div class="cm" style="width:100%"><span class="av s" style="--c:#B48EF0">🦖</span><div class="cb"><div class="bub" style="--c:#B48EF0"><span class="cn">Big Bro</span><span>Beat that! 😎</span></div>${tut.cr?`<div class="rrow"><span class="rc on">${tut.cr} 1</span></div>`:''}<div class="rbar">${REACTS.map(e=>`<button data-act="tcr" data-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</div></div></div><div class="say">${tut.cr?'Nice! Everyone sees your reaction.':'Tap an emoji'}</div>`}],
+dots:[{h:'Join the dots',p:'Take turns drawing one line between two dots that sit next to each other, across or down. Tap a gap to pick it, then tap again (or press Draw) to draw it.',x:()=>`<div class="dboard" style="width:200px">${dotsSVG({n:3,lines:{'h:0,0':'x','v:0,1':'x'},boxes:{}},'h:1,1',null,'#E8B53A')}</div>`},
+{h:'Close a box',p:'Draw the 4th side of a box and the box is yours, and you get another turn straight away! Try it: tap the missing side.',x:()=>{const L={'h:0,0':ME,'v:0,0':ME,'v:0,1':ME,'h:0,1':ME,'v:0,2':ME};if(tut.dl)L['h:1,0']=ME;const B=tut.dl?{'0,0':ME}:{};return`<div class="dboard" style="width:200px">${dotsSVG({n:3,lines:L,boxes:B},null,tut.dl?null:'tdl','#E8B53A')}</div><div class="say">${tut.dl?'Box! It\'s yours, and you go again.':'Tap the open side of the left box'}</div>`}},
+{h:'Careful!',p:'Drawing the 3rd side of a box hands it to the next player. The trick is to make your opponents draw those 3rd sides.',x:()=>`<div class="demo-box" style="width:100%"><div class="say">Rule of thumb: avoid making a box with 3 sides</div></div>`},
+{h:'Winning',p:'Pick a 6×6 board (25 boxes, quick) or 8×8 (49 boxes, longer). Most boxes wins. Every box is worth 30 points towards the weekly Champion.',x:()=>`<div class="demo-box" style="color:var(--gold)">${ic('crown',40)}</div>`}],
 kingdom:[{h:'Build the kingdom together',p:'Take turns placing one tile next to the kingdom. When it\'s your turn, Kingdom shows a "!" badge. There\'s no rush, play whenever you get a chance.',x:()=>`<div class="demo-box" style="flex-direction:row">${['CRFR','FRFR','CFFF'].map((x,i)=>`<div class="tl" style="width:56px">${tileSVG(x,i)}</div>`).join('')}</div>`},
 {h:'Edges must match',p:'Field to field, road to road, castle to castle. Tap rotate until your tile\'s castle meets the one on the left.',x:()=>{const nb='CFFF',nr=1,my='CRFR',ok=edge(my,tut.kr,3)===edge(nb,nr,1);return`<div class="demo-box"><div style="display:flex;gap:3px"><div class="tl" style="width:76px">${tileSVG(nb,nr)}</div><div class="tl" style="width:76px;border-radius:6px;box-shadow:0 0 0 3px ${ok?'var(--green)':'var(--red)'}">${tileSVG(my,tut.kr)}</div></div><button class="btn gh" data-act="tkr">${ic('rot',18)} Rotate</button><div class="say" style="color:${ok?'var(--green)':'var(--ink)'}">${ok?'Match! Castle to castle = 30 points':'Doesn\'t match yet. Keep rotating'}</div></div>`}},
 {h:'Scoring',p:'Every matching edge scores: field 10, road 20, castle 30. Fortress bonus: when a tile gets surrounded on all 4 sides, its owner gets +40.',x:()=>`<div class="demo-box" style="width:100%">${[['Field edge',10],['Road edge',20],['Castle edge',30],['Fortress bonus',40]].map(([n,p])=>`<div class="row" style="width:100%;font-size:14px"><span>${n}</span><b class="sp">+${p}</b></div>`).join('')}</div>`},
@@ -529,8 +587,8 @@ document.addEventListener('pointerup',endDrag);document.addEventListener('pointe
 function render(){clearInterval(tTimer);pendingRender=false;const v=$('view');
 if(!API||!CODE){v.innerHTML=vJoin();return}
 if(!me()){v.innerHTML=vWelcome();return}
-$('nav').style.display='';tab=['home','word','trivia','kingdom','chat'].includes(location.hash.slice(1))?location.hash.slice(1):'home';champCheck();
-v.innerHTML=tab==='word'?vWord():tab==='trivia'?vTrivia():tab==='kingdom'?vKingdom():tab==='chat'?vChat():vHome();nav();
+$('nav').style.display='';tab=['home','word','trivia','kingdom','dots','chat'].includes(location.hash.slice(1))?location.hash.slice(1):'home';champCheck();
+v.innerHTML=tab==='word'?vWord():tab==='trivia'?vTrivia():tab==='kingdom'?vKingdom():tab==='dots'?vDots():tab==='chat'?vChat():vHome();if(tab==='kingdom'||tab==='dots'){lastBoard=tab;try{localStorage.setItem('fa.board',tab)}catch(e){}}nav();
 if(tab==='chat'){window.scrollTo(0,document.body.scrollHeight);if(cFocus){cFocus=false;const i=$('cin');if(i)i.focus()}}
 if(!tut&&!$('sheet').classList.contains('on')&&!tutDone(tab)&&!tutSeen.has(tab)){tutSeen.add(tab);openTut(tab);return}
 if(tab==='trivia'&&!$('sheet').classList.contains('on'))tStartTimer()}
@@ -550,6 +608,11 @@ else if(a==='wk')wKey(el.dataset.k);
 else if(a==='wpos'){wCur=+el.dataset.i;render()}
 else if(a==='wrow')rowHint();
 else if(a==='help')openTut(tab);
+else if(a==='dsize'){dSize=+el.dataset.n;render()}
+else if(a==='dnew')newDots();
+else if(a==='dline'){const k=el.dataset.l;if(dSel===k)dDraw(k);else{dSel=k;render()}}
+else if(a==='ddraw'){if(dSel)dDraw(dSel)}
+else if(a==='tdl'){tut.dl=1;tutSheet()}
 else if(a==='rpick'){cReact=cReact===el.dataset.id?null:el.dataset.id;const y=window.scrollY;render();window.scrollTo(0,y)}
 else if(a==='react'){const y=window.scrollY;react(el.dataset.id,el.dataset.e);window.scrollTo(0,y)}
 else if(a==='nudge')sendChat(el.dataset.t);
