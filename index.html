@@ -197,7 +197,7 @@ const TILESET=[['FRFR',6],['FFRR',6],['FRRR',3],['CFFF',5],['CRFR',4],['CCFF',3]
 const EP={F:10,R:20,C:30};const N=9;const TQ=20;
 
 /* ---------- storage + family sync (Google Sheets via Apps Script) ---------- */
-const CFG={api:'__API_URL__'};
+const CFG={api:'https://script.google.com/macros/s/AKfycbzVD4NhbpDWsMJAGRfOGzTwv2yUFu2sV5vGdl0yVXrFhMyAUBeL40qiLwQc8_MFSUul/exec'};
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 let API=lsGet('fa.api')||(CFG.api.startsWith('http')?CFG.api:''),CODE=lsGet('fa.code')||'';
 {const u=new URL(location.href),c=u.searchParams.get('code'),a=u.searchParams.get('api');if(c){CODE=c.trim();lsSet('fa.code',CODE)}if(a){API=a;lsSet('fa.api',a)}if(c||a)history.replaceState(null,'',u.pathname+u.hash)}
